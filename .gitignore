@@ -1,0 +1,18 @@
+/bin/
+/dist/
+/tmp/
+coverage.out
+
+# Go
+*.test
+*.out
+
+# IDEs and editors
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store

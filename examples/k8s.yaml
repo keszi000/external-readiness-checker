@@ -1,0 +1,106 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: external-readiness-config
+data:
+  config.yaml: |
+    server:
+      listen: ":9090"
+      mode: "release"
+
+    logging:
+      format: "json"
+      level: "info"
+      logTargetSuccess: false
+      logTargetFailure: true
+      logTargetStateChanges: true
+      logReadinessRequests: false
+
+    targets:
+      - name: "google-geocode"
+        type: "http"
+        url: "https://maps.googleapis.com/maps/api/geocode/json?address=Budapest%2C%20Hungary&key=${GOOGLE_API_KEY:?GOOGLE_API_KEY is required}"
+        method: "GET"
+        interval: "60s"
+        timeout: "3s"
+        required: true
+        failureThreshold: 2
+        successThreshold: 1
+        expectedStatus:
+          - 200
+        middleware:
+          - name: "status-code"
+          - name: "json-field"
+            config:
+              path: "status"
+              equals: "OK"
+          - name: "json-array-min-length"
+            config:
+              path: "results"
+              min: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example-app
+spec:
+  selector:
+    matchLabels:
+      app: example-app
+  template:
+    metadata:
+      labels:
+        app: example-app
+    spec:
+      containers:
+        - name: app
+          image: example/app:latest
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 1
+
+        - name: external-readiness
+          image: docker.io/keszi000/external-readiness-checker:latest
+          args:
+            - "--config=/config/config.yaml"
+          ports:
+            - containerPort: 9090
+          env:
+            - name: GOOGLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: google-api
+                  key: api-key
+          volumeMounts:
+            - name: external-readiness-config
+              mountPath: /config
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 9090
+            periodSeconds: 5
+            timeoutSeconds: 1
+            failureThreshold: 1
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: 9090
+            periodSeconds: 10
+            timeoutSeconds: 1
+            failureThreshold: 3
+
+      volumes:
+        - name: external-readiness-config
+          configMap:
+            name: external-readiness-config

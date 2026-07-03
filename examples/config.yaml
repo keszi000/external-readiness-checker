@@ -1,0 +1,57 @@
+server:
+  listen: ":9090"
+  mode: "release"
+
+logging:
+  format: "json"
+  level: "info"
+  logTargetSuccess: false
+  logTargetFailure: true
+  logTargetStateChanges: true
+  logReadinessRequests: false
+
+targets:
+  - name: "google-geocode"
+    type: "http"
+    url: "https://maps.googleapis.com/maps/api/geocode/json?address=${GEOCODE_PROBE_ADDRESS:-Budapest%2C%20Hungary}&key=${GOOGLE_API_KEY:?GOOGLE_API_KEY is required}"
+    method: "GET"
+    interval: "60s"
+    timeout: "3s"
+    required: true
+    failureThreshold: 2
+    successThreshold: 1
+    initialHealthy: false
+    expectedStatus:
+      - 200
+    headers:
+      User-Agent: "external-readiness-checker"
+    middleware:
+      - name: "status-code"
+      - name: "json-field"
+        config:
+          path: "status"
+          equals: "OK"
+      - name: "json-array-min-length"
+        config:
+          path: "results"
+          min: 1
+
+  - name: "geoserver"
+    type: "http"
+    url: "https://geoserver.example.com/geoserver/rest/about/version.xml"
+    method: "GET"
+    interval: "30s"
+    timeout: "3s"
+    required: true
+    failureThreshold: 2
+    successThreshold: 1
+    initialHealthy: false
+    expectedStatus:
+      - 200
+    headers:
+      User-Agent: "external-readiness-checker"
+    middleware:
+      - name: "status-code"
+      - name: "body-contains"
+        config:
+          value: "GeoServer"
