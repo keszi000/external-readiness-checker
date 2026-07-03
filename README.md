@@ -196,12 +196,27 @@ See [examples/k8s.yaml](examples/k8s.yaml) for a deployment where the applicatio
 
 The Docker workflow builds images on pull requests without pushing. Pushes to `main` publish `:main`. Git tags like `v1.2.3` publish `:1.2.3`, `:1.2`, and `:latest` to `docker.io/keszi000/external-readiness-checker`.
 
-The same workflow keeps the Docker Hub description in sync with this README.
+The same workflow tries to keep the Docker Hub description in sync with this README. If Docker Hub rejects the description update, the image publish still succeeds.
 
 Configure these repository secrets:
 
 - `DOCKERHUB_USERNAME`
 - `DOCKERHUB_TOKEN`
+
+Create the Docker Hub repository `keszi000/external-readiness-checker` before the first release. The Docker Hub token must be allowed to push images to that repository; updating the repository description may require broader repository metadata permissions.
+
+## Releasing
+
+Releases use semantic version tags in the `vX.Y.Z` format. To publish a release:
+
+```sh
+git checkout main
+git pull
+git tag -a v0.1.0 -m "v0.1.0"
+git push origin v0.1.0
+```
+
+Pushing the tag creates a GitHub Release with generated notes and publishes Docker image tags for the release version, minor version, and `latest`.
 
 ## Development
 
